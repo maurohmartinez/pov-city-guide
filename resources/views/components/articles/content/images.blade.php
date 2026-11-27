@@ -1,6 +1,7 @@
 @php
     $allImages    = $value ?? [];
     $thumbImages  = $value ?? [];
+    $aspectRatio  = $aspectRatio ?? '16x9';
     $galleryId    = 'gallery-narrow-' . str_replace('.', '', microtime(true));
     $thumbsId     = 'gallery-narrow-thumbs-' . str_replace('.', '', microtime(true));
     $autoplayDelay = 5000;
@@ -14,8 +15,8 @@
                 <div class="swiper-wrapper">
                     @foreach($allImages as $image)
                         <div class="swiper-slide no-opacity">
-                            <div class="ratio bg-body-tertiary"
-                                 style="--fn-aspect-ratio: calc(482 / 856 * 100%); background-image: url({{ \Illuminate\Support\Facades\Storage::disk('articles')->url($image) }}); background-size: cover; background-position: center;">
+                            <div class="ratio bg-body-tertiary ratio-{{ $aspectRatio }}"
+                                 style="background-image: url({{ \Illuminate\Support\Facades\Storage::disk('articles')->url($image) }}); background-size: cover; background-position: center;">
                             </div>
                         </div>
                     @endforeach
@@ -51,8 +52,8 @@
                 <div class="swiper swiper-load swiper-thumbs pt-2 mt-1" id="{{ $thumbsId }}">
                     <div class="swiper-wrapper">
                         @foreach($allImages as $image)
-                            <div class="swiper-slide swiper-thumb overflow-hidden rounded no-opacity">
-                                <div class="ratio bg-body-tertiary" style="--fn-aspect-ratio: calc(115 / 156 * 100%); background-image: url({{ \Illuminate\Support\Facades\Storage::disk('articles')->url($image) }}); background-size: cover; background-position: center;">
+                            <div class="swiper-slide swiper-thumb overflow-hidden rounded no-opacity ratio-{{ $aspectRatio }}">
+                                <div class="ratio bg-body-tertiary" style="background-image: url({{ \Illuminate\Support\Facades\Storage::disk('articles')->url($image) }}); background-size: cover; background-position: center;">
                                 </div>
                             </div>
                         @endforeach
@@ -73,8 +74,8 @@
                                        href="{{ \Illuminate\Support\Facades\Storage::disk('articles')->url($image) }}" data-glightbox data-gallery="image-gallery">
                                         <i class="fi-zoom-in hover-effect-target fs-3 text-white position-absolute top-50 start-50 translate-middle opacity-0 z-2"></i>
                                         <span class="hover-effect-target position-absolute top-0 start-0 w-100 h-100 bg-black bg-opacity-25 opacity-0 z-1"></span>
-                                        <div class="ratio hover-effect-target bg-body-tertiary rounded"
-                                             style="--fn-aspect-ratio: calc(482 / 856 * 100%); background-image: url({{ \Illuminate\Support\Facades\Storage::disk('articles')->url($image) }}); background-size: cover; background-position: center;">
+                                        <div class="ratio hover-effect-target bg-body-tertiary rounded ratio-{{ $aspectRatio }}"
+                                             style="background-image: url({{ \Illuminate\Support\Facades\Storage::disk('articles')->url($image) }}); background-size: cover; background-position: center;">
                                         </div>
                                     </a>
                                 </div>

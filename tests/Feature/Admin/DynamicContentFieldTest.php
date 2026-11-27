@@ -3,12 +3,13 @@
 namespace Tests\Feature\Admin;
 
 use App\Enums\VisibilityEnum;
-use App\Models\Article;
 use App\Models\Admin;
+use App\Models\Article;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
+use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -31,13 +32,9 @@ class DynamicContentFieldTest extends TestCase
 
     public function test_uploaded_images_are_stored_and_pathed_into_content(): void
     {
-        $component = Livewire::test(self::COMPONENT)
-            ->call('addRow')
-            ->set('content.0.type', 'images')
-            ->set('photos.0', [
-                UploadedFile::fake()->image('one.jpg'),
-                UploadedFile::fake()->image('two.png'),
-            ]);
+        $component = $this->imagesRow();
+        $this->addCroppedPhoto($component, 0, UploadedFile::fake()->image('one.jpg'));
+        $this->addCroppedPhoto($component, 0, UploadedFile::fake()->image('two.png'));
 
         $value = $component->get('content.0.value');
 
@@ -56,32 +53,81 @@ class DynamicContentFieldTest extends TestCase
 
     public function test_non_image_uploads_are_rejected_and_not_stored(): void
     {
-        $component = Livewire::test(self::COMPONENT)
-            ->call('addRow')
-            ->set('content.0.type', 'images')
-            ->set('photos.0', [
-                UploadedFile::fake()->create('evil.pdf', 100, 'application/pdf'),
-            ])
-            ->assertHasErrors('photos.0.*');
+        $component = $this->imagesRow();
+        $key = $component->get('content.0.key');
+
+        $this->addCroppedPhoto($component, 0, UploadedFile::fake()->create('evil.pdf', 100, 'application/pdf'))
+            ->assertHasErrors('croppedPhoto.'.$key);
 
         $this->assertEmpty(Storage::disk('articles')->allFiles());
         $this->assertNull($component->get('content.0.value'));
     }
 
+    public function test_new_images_block_defaults_to_16_9_and_can_switch_while_empty(): void
+    {
+        $component = $this->imagesRow();
+        $key = $component->get('content.0.key');
+
+        $this->assertSame('16x9', $component->get('content.0.aspect_ratio'));
+
+        $component->call('changeAspectRatio', $key, '1x1');
+        $this->assertSame('1x1', $component->get('content.0.aspect_ratio'));
+
+        // Unknown ratios are ignored.
+        $component->call('changeAspectRatio', $key, '4x3');
+        $this->assertSame('1x1', $component->get('content.0.aspect_ratio'));
+    }
+
+    public function test_aspect_ratio_is_locked_while_the_block_has_images(): void
+    {
+        $component = $this->imagesRow();
+        $key = $component->get('content.0.key');
+        $this->addCroppedPhoto($component, 0, UploadedFile::fake()->image('wide.jpg', 1600, 900));
+
+        $component->call('changeAspectRatio', $key, '1x1');
+        $this->assertSame('16x9', $component->get('content.0.aspect_ratio'));
+
+        // Once the images are removed the ratio can change again.
+        $component->call('removePhoto', 0, 0);
+        $component->call('changeAspectRatio', $key, '1x1');
+        $this->assertSame('1x1', $component->get('content.0.aspect_ratio'));
+    }
+
+    public function test_block_without_a_ratio_must_choose_one_before_adding_images(): void
+    {
+        $legacyPath = UploadedFile::fake()->image('legacy.jpg')->store('/', 'articles');
+
+        $component = Livewire::test(self::COMPONENT, [
+            'value' => [['type' => 'images', 'size' => '12', 'value' => [$legacyPath]]],
+        ]);
+        $key = $component->get('content.0.key');
+
+        // No ratio yet: the cropped image is not stored.
+        $this->addCroppedPhoto($component, 0, UploadedFile::fake()->image('new.jpg'));
+        $this->assertSame([$legacyPath], $component->get('content.0.value'));
+        $this->assertSame([$legacyPath], Storage::disk('articles')->allFiles());
+
+        // Blocks saved before ratios existed can pick one even though they already have images.
+        $component->call('changeAspectRatio', $key, '1x1');
+        $this->assertSame('1x1', $component->get('content.0.aspect_ratio'));
+
+        $this->addCroppedPhoto($component, 0, UploadedFile::fake()->image('new.jpg'));
+        $this->assertCount(2, $component->get('content.0.value'));
+    }
+
     public function test_remove_photo_deletes_file_and_updates_content(): void
     {
-        $component = Livewire::test(self::COMPONENT)
-            ->call('addRow')
-            ->set('content.0.type', 'images')
-            ->set('photos.0', [UploadedFile::fake()->image('one.jpg')]);
+        $component = $this->imagesRow();
+        $this->addCroppedPhoto($component, 0, UploadedFile::fake()->image('one.jpg'));
+        $this->addCroppedPhoto($component, 0, UploadedFile::fake()->image('two.jpg'));
 
-        $path = $component->get('content.0.value')[0];
+        [$path, $keptPath] = $component->get('content.0.value');
         Storage::disk('articles')->assertExists($path);
 
         $component->call('removePhoto', 0, 0);
 
         Storage::disk('articles')->assertMissing($path);
-        $this->assertSame([], $component->get('content.0.value'));
+        $this->assertSame([$keptPath], $component->get('content.0.value'));
     }
 
     public function test_force_deleting_article_removes_its_content_images(): void
@@ -103,9 +149,9 @@ class DynamicContentFieldTest extends TestCase
     {
         $component = Livewire::test(self::COMPONENT)
             ->call('addRow')                       // row 0 (text)
-            ->call('addRow')                       // row 1
-            ->set('content.1.type', 'images')
-            ->set('photos.1', [UploadedFile::fake()->image('a.jpg')]);
+            ->call('addRow');                      // row 1
+        $component->call('changeType', $component->get('content.1.key'), 'images');
+        $this->addCroppedPhoto($component, 1, UploadedFile::fake()->image('a.jpg'));
 
         $path = $component->get('content.1.value')[0];
         Storage::disk('articles')->assertExists($path);
@@ -140,20 +186,19 @@ class DynamicContentFieldTest extends TestCase
 
     public function test_changing_type_clears_value_and_deletes_old_images(): void
     {
-        $component = Livewire::test(self::COMPONENT)
-            ->call('addRow')
-            ->set('content.0.type', 'images')
-            ->set('photos.0', [UploadedFile::fake()->image('a.jpg')]);
+        $component = $this->imagesRow();
+        $this->addCroppedPhoto($component, 0, UploadedFile::fake()->image('a.jpg'));
 
         $path = $component->get('content.0.value')[0];
         Storage::disk('articles')->assertExists($path);
 
-        // Switching away from images clears the value and removes the uploaded file.
+        // Switching away from images clears the value, its ratio and removes the uploaded file.
         $key = $component->get('content.0.key');
         $component->call('changeType', $key, 'text');
 
         $this->assertSame('text', $component->get('content.0.type'));
         $this->assertNull($component->get('content.0.value'));
+        $this->assertNull($component->get('content.0.aspect_ratio'));
         Storage::disk('articles')->assertMissing($path);
     }
 
@@ -188,6 +233,22 @@ class DynamicContentFieldTest extends TestCase
         $component->assertSeeHtml('<option value="6" selected>2/4</option>');
     }
 
+    public function test_aspect_ratio_dropdown_reflects_the_stored_value_and_locks_with_images(): void
+    {
+        $component = Livewire::test(self::COMPONENT, [
+            'value' => [['type' => 'images', 'size' => '12', 'value' => [], 'aspect_ratio' => '1x1']],
+        ]);
+
+        // Stored as "1x1" (matches the frontend CSS class), shown to admins as "1:1".
+        $component->assertSeeHtml('<option value="1x1" selected>');
+        $component->assertSee(__('backoffice.image_aspect_ratio').' 1:1');
+        $this->assertDoesNotMatchRegularExpression('/class="form-control aspect-ratio"[^>]*disabled/', $component->html());
+
+        $this->addCroppedPhoto($component, 0, UploadedFile::fake()->image('square.jpg', 800, 800));
+
+        $this->assertMatchesRegularExpression('/class="form-control aspect-ratio"[^>]*disabled/', $component->html());
+    }
+
     public function test_content_is_stored_as_clean_nested_json(): void
     {
         Queue::fake();
@@ -214,6 +275,26 @@ class DynamicContentFieldTest extends TestCase
         $this->assertStringContainsString('"en":[{', str_replace(' ', '', $raw));
         $this->assertStringNotContainsString('\\"type\\"', $raw);
         $this->assertSame($rows, json_decode($raw, true)['en']);
+    }
+
+    /**
+     * A component with a single images row.
+     */
+    private function imagesRow(): Testable
+    {
+        $component = Livewire::test(self::COMPONENT)->call('addRow');
+
+        return $component->call('changeType', $component->get('content.0.key'), 'images');
+    }
+
+    /**
+     * Simulate the browser uploading an image cropped to the block's ratio for the given row.
+     */
+    private function addCroppedPhoto(Testable $component, int $row, UploadedFile $file): Testable
+    {
+        return $component
+            ->set('croppedPhoto', $file)
+            ->call('addCroppedPhoto', $component->get("content.$row.key"));
     }
 
     private function articleWithContentImage(?string &$path): Article

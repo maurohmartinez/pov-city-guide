@@ -55,7 +55,7 @@
         <div class="my-5 row">
             @foreach(json_decode($article->content ?? [], true) as $content)
                 <div class="col-md-{{ $content['size'] }} mb-4">
-                    @include('components.articles.content.' . $content['type'], ['value' => $content['value']])
+                    @include('components.articles.content.' . $content['type'], ['value' => $content['value'], 'aspectRatio' => $content['aspect_ratio'] ?? null])
                 </div>
             @endforeach
         </div>

@@ -1,7 +1,9 @@
 <?php
 
+use App\Enums\ImageAspectRatioEnum;
 use App\Services\ImageProcessingService;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use Livewire\Component;
 use Livewire\WithFileUploads;
@@ -49,8 +51,8 @@ new class extends Component {
 
     public string $fieldName = 'content';
 
-    // Transient per-row uploads, keyed by row index. Moved to disk in updatedPhotos().
-    public array $photos = [];
+    // Transient upload of the image the admin just cropped. Moved to disk in addCroppedPhoto().
+    public $croppedPhoto = null;
 
     public function mount(mixed $value = null, string $fieldName = 'content'): void
     {
@@ -124,6 +126,41 @@ new class extends Component {
 
         $this->content[$index]['type'] = $type;
         $this->content[$index]['value'] = null;
+
+        if ($type === self::IMAGES) {
+            $this->content[$index]['aspect_ratio'] = ImageAspectRatioEnum::default()->value;
+        } else {
+            unset($this->content[$index]['aspect_ratio']);
+        }
+    }
+
+    /**
+     * Set an images block's crop ratio (an ImageAspectRatioEnum value) by its stable key.
+     * Every image of the block is cropped to it, so its carousel stays uniform. Locked once the block has images (they
+     * were cropped to the current ratio), unless the block has none yet (blocks saved before ratios existed).
+     */
+    public function changeAspectRatio(string $key, string $aspectRatio): void
+    {
+        if (ImageAspectRatioEnum::tryFrom($aspectRatio) === null) {
+            return;
+        }
+
+        $index = array_search($key, array_column($this->content, 'key'), true);
+
+        if ($index === false || !$this->canChangeAspectRatio($this->content[$index])) {
+            return;
+        }
+
+        $this->content[$index]['aspect_ratio'] = $aspectRatio;
+    }
+
+    /**
+     * @param  array<string, mixed>  $row
+     */
+    private function canChangeAspectRatio(array $row): bool
+    {
+        return ($row['type'] ?? null) === self::IMAGES
+            && (empty($row['aspect_ratio']) || empty($row['value']));
     }
 
     // Set a row's size by its stable key (index-based binding breaks when rows are reordered).
@@ -155,35 +192,49 @@ new class extends Component {
         }
     }
 
-    // Fires when a row's file input changes. Moves the freshly uploaded files to the
-    // images disk and appends their paths to content[index]['value'].
-    public function updatedPhotos(mixed $value, ?string $key = null): void
+    /**
+     * Called after the browser uploaded the image the admin cropped (to $croppedPhoto) to the
+     * block's ratio. Stores it compressed on the images disk and appends its path to the row's value.
+     */
+    public function addCroppedPhoto(string $key): void
     {
-        $index = (int)$key;
+        $index = array_search($key, array_column($this->content, 'key'), true);
 
-        $this->validate([
-            "photos.$index.*" => ['image', 'mimes:jpeg,png,webp,gif', 'max:5120'], // 5 MB per file
-        ], attributes: [
-            "photos.$index.*" => 'image',
-        ]);
+        if (
+            $index === false
+            || ($this->content[$index]['type'] ?? null) !== self::IMAGES
+            || ImageAspectRatioEnum::tryFrom((string)($this->content[$index]['aspect_ratio'] ?? '')) === null
+        ) {
+            $this->reset('croppedPhoto');
 
-        $files = is_array($value) ? $value : [$value];
-
-        $existing = $this->content[$index]['value'] ?? [];
-        $existing = is_array($existing) ? $existing : [];
-
-        foreach ($files as $file) {
-            if ($file) {
-                // Compress to the "large" size and store that instead of the raw upload.
-                $existing[] = ImageProcessingService::storeCompressedLarge(
-                    $file->getRealPath(),
-                    self::IMAGES_DISK,
-                );
-            }
+            return;
         }
 
-        $this->content[$index]['value'] = array_values($existing);
-        unset($this->photos[$index]);
+        $validator = Validator::make(
+            ['image' => $this->croppedPhoto],
+            ['image' => ['required', 'image', 'mimes:jpeg,png,webp,gif', 'max:5120']], // 5 MB
+        );
+
+        if ($validator->fails()) {
+            foreach ($validator->errors()->all() as $message) {
+                $this->addError('croppedPhoto.' . $key, $message);
+            }
+            $this->reset('croppedPhoto');
+
+            return;
+        }
+
+        $images = $this->content[$index]['value'] ?? [];
+        $images = is_array($images) ? array_values($images) : [];
+
+        // Compress to the "large" size and store that instead of the raw upload.
+        $images[] = ImageProcessingService::storeCompressedLarge(
+            $this->croppedPhoto->getRealPath(),
+            self::IMAGES_DISK,
+        );
+
+        $this->content[$index]['value'] = $images;
+        $this->reset('croppedPhoto');
     }
 
     public function removePhoto(int $index, int $photoIndex): void
@@ -240,8 +291,9 @@ new class extends Component {
         @foreach($content as $index => $el)
             <div class="col-md-{{ $el['size'] }} px-2 my-5" wire:key="row-{{ $el['key'] }}">
                 <div class="d-flex align-items-start gap-2">
+                    @php($isImagesRow = $el['type'] === self::IMAGES)
                     <div class="row flex-grow-1">
-                        <div class="col-md-6">
+                        <div class="{{ $isImagesRow ? 'col-md-4' : 'col-md-6' }}">
                             <select
                                 class="form-control type"
                                 x-on:change="changeType(@js($el['key']), $event.target.value, $event)"
@@ -251,7 +303,7 @@ new class extends Component {
                                 @endforeach
                             </select>
                         </div>
-                        <div class="col-md-6">
+                        <div class="{{ $isImagesRow ? 'col-md-4' : 'col-md-6' }}">
                             <select
                                 class="form-control size"
                                 x-on:change="$wire.changeSize(@js($el['key']), $event.target.value)"
@@ -262,6 +314,27 @@ new class extends Component {
                                 @endforeach
                             </select>
                         </div>
+                        @if($isImagesRow)
+                            {{-- Every image of the block is cropped to this ratio; locked once it has images. --}}
+                            <div class="col-md-4">
+                                <select
+                                    class="form-control aspect-ratio"
+                                    title="{{ __('backoffice.image_aspect_ratio') }}"
+                                    x-on:change="$wire.changeAspectRatio(@js($el['key']), $event.target.value)"
+                                    @disabled(! $this->canChangeAspectRatio($el))
+                                >
+                                    @if(empty($el['aspect_ratio']))
+                                        <option value="" selected disabled>{{ __('backoffice.image_aspect_ratio_choose') }}</option>
+                                    @endif
+                                    @foreach(ImageAspectRatioEnum::cases() as $aspectRatio)
+                                        <option value="{{ $aspectRatio->value }}" @selected($aspectRatio->value === ($el['aspect_ratio'] ?? null))>{{ __('backoffice.image_aspect_ratio') }} {{ $aspectRatio->label() }}</option>
+                                    @endforeach
+                                </select>
+                                @if(! empty($el['aspect_ratio']) && ! empty($el['value']))
+                                    <div class="form-text">{{ __('backoffice.image_aspect_ratio_locked') }}</div>
+                                @endif
+                            </div>
+                        @endif
                     </div>
                     <button
                         type="button"
@@ -330,22 +403,55 @@ new class extends Component {
 
                 @if($el['type'] === self::IMAGES)
                     <div class="mt-2" wire:key="images-{{ $el['key'] }}">
-                        <input
-                            type="file"
-                            class="form-control"
-                            wire:model="photos.{{ $index }}"
-                            multiple
-                            accept="image/*"
+                        {{-- Each selected file is cropped client-side to the chosen ratio, then uploaded. --}}
+                        <div
+                            wire:ignore
+                            x-data="imagesField({
+                                key: @js($el['key']),
+                                aspectRatios: @js(collect(ImageAspectRatioEnum::cases())->mapWithKeys(fn ($case) => [$case->value => $case->ratio()])),
+                                aspectRatioLabels: @js(collect(ImageAspectRatioEnum::cases())->mapWithKeys(fn ($case) => [$case->value => $case->label()])),
+                                uploadError: @js(__('backoffice.image_crop_upload_failed')),
+                            })"
+                            x-effect="syncCropperAspectRatio(aspectRatio())"
                         >
+                            <input
+                                type="file"
+                                class="form-control"
+                                x-ref="file"
+                                x-on:change="queueFiles($event.target.files)"
+                                :disabled="current !== null || !aspectRatio()"
+                                multiple
+                                accept="image/*"
+                            >
+                            <div class="form-text" x-show="!aspectRatio()" x-cloak>{{ __('backoffice.image_aspect_ratio_required') }}</div>
 
-                        <div class="form-text" wire:loading wire:target="photos.{{ $index }}">
-                            <i class="la la-spinner la-spin"></i> Uploading…
+                            <div class="border rounded p-2 mt-2" x-show="current !== null" x-cloak>
+                                <div style="max-height: 420px; overflow: hidden;">
+                                    <img x-ref="cropImage" alt="" style="display: block; max-width: 100%;">
+                                </div>
+                                <div class="d-flex flex-wrap align-items-center gap-2 mt-2">
+                                    <span class="badge bg-primary-lt" x-text="@js(__('backoffice.image_aspect_ratio')) + ' ' + aspectRatioLabels[aspectRatio()]"></span>
+                                    <div class="btn-group">
+                                        <button type="button" class="btn btn-sm btn-light" title="{{ __('backoffice.image_rotate_left') }}" x-on:click="rotate(-90)" :disabled="uploading"><i class="la la-rotate-left"></i></button>
+                                        <button type="button" class="btn btn-sm btn-light" title="{{ __('backoffice.image_rotate_right') }}" x-on:click="rotate(90)" :disabled="uploading"><i class="la la-rotate-right"></i></button>
+                                    </div>
+                                    <button type="button" class="btn btn-sm btn-success" x-on:click="confirm()" :disabled="uploading">
+                                        <i class="la la-check" x-show="!uploading"></i>
+                                        <i class="la la-spinner la-spin" x-show="uploading" x-cloak></i>
+                                        {{ __('backoffice.image_crop_confirm') }}
+                                    </button>
+                                    <button type="button" class="btn btn-sm btn-outline-secondary" x-on:click="next()" :disabled="uploading">
+                                        {{ __('backoffice.image_crop_skip') }}
+                                    </button>
+                                    <small class="text-muted" x-show="queue.length > 0" x-text="@js(__('backoffice.image_crop_remaining')) + ' ' + queue.length"></small>
+                                </div>
+                            </div>
+
+                            <div class="text-danger small mt-1" x-show="error" x-text="error" x-cloak></div>
                         </div>
 
-                        @foreach($errors->get('photos.'.$index.'.*') as $messages)
-                            @foreach((array) $messages as $message)
-                                <div class="text-danger small mt-1">{{ $message }}</div>
-                            @endforeach
+                        @foreach($errors->get('croppedPhoto.'.$el['key']) as $message)
+                            <div class="text-danger small mt-1">{{ $message }}</div>
                         @endforeach
 
                         @php($images = is_array($el['value'] ?? null) ? $el['value'] : [])
@@ -530,8 +636,13 @@ new class extends Component {
     </button>
 </div>
 
+@push('after_styles')
+    @basset('https://cdn.jsdelivr.net/npm/cropperjs@1.5.13/dist/cropper.min.css')
+@endpush
+
 @push('after_scripts')
     @basset('https://cdn.ckeditor.com/ckeditor5/37.1.0/classic/ckeditor.js')
+    @basset('https://cdn.jsdelivr.net/npm/cropperjs@1.5.13/dist/cropper.min.js')
 
     <script>
         // Video link parsing helpers, reused verbatim from Backpack's crud::fields.video.
@@ -683,6 +794,99 @@ new class extends Component {
                         console.error('Video field:', res.message);
                     }
                 }, '', {});
+            },
+        });
+
+        // Alpine factory for an images block: queues the selected files and opens each one in
+        // Cropper.js, locked to the block's aspect ratio (the crop box can still be moved and
+        // resized). Confirming uploads the cropped image to $croppedPhoto, then addCroppedPhoto()
+        // stores it on the row identified by its stable key.
+        window.imagesField = (config) => ({
+            aspectRatioLabels: config.aspectRatioLabels,
+            queue: [],
+            current: null,
+            uploading: false,
+            error: null,
+            // The block's ratio label, read live: it's chosen in the block header, outside this wire:ignore area.
+            aspectRatio() {
+                const row = this.$wire.content.find(r => r.key === config.key);
+                return row && config.aspectRatios[row.aspect_ratio] ? row.aspect_ratio : null;
+            },
+            queueFiles(files) {
+                this.error = null;
+                this.queue.push(...Array.from(files).filter(file => /^image\//.test(file.type)));
+                this.$refs.file.value = '';
+                if (this.current === null) {
+                    this.next();
+                }
+            },
+            next() {
+                this.destroyCropper();
+                this.current = this.queue.shift() ?? null;
+                if (this.current === null || !this.aspectRatio()) {
+                    this.current = null;
+                    this.queue = [];
+                    return;
+                }
+                // Cropper instance and object URL live on the DOM node, NOT on reactive `this`:
+                // Alpine would wrap them in a Proxy (same reason as the CKEditor block above).
+                const image = this.$refs.cropImage;
+                image._objectUrl = URL.createObjectURL(this.current);
+                image.src = image._objectUrl;
+                this.$nextTick(() => {
+                    image._cropper = new Cropper(image, {
+                        viewMode: 2,
+                        autoCropArea: 1,
+                        responsive: true,
+                        aspectRatio: config.aspectRatios[this.aspectRatio()],
+                    });
+                });
+            },
+            // Keeps an open crop box in line if the block's ratio changes before the first image is added.
+            syncCropperAspectRatio(label) {
+                if (label) {
+                    this.$refs.cropImage._cropper?.setAspectRatio(config.aspectRatios[label]);
+                }
+            },
+            rotate(degrees) {
+                this.$refs.cropImage._cropper?.rotate(degrees);
+            },
+            confirm() {
+                const cropper = this.$refs.cropImage._cropper;
+                if (!cropper || this.uploading) {
+                    return;
+                }
+                this.uploading = true;
+                this.error = null;
+                const name = this.current.name.replace(/\.[^.]+$/, '') + '.jpg';
+                // The server scales images down to 2400px wide anyway; cap the canvas to keep uploads small.
+                cropper.getCroppedCanvas({ maxWidth: 2400, maxHeight: 2400, fillColor: '#fff', imageSmoothingQuality: 'high' })
+                    .toBlob((blob) => {
+                        const file = new File([blob], name, { type: 'image/jpeg' });
+                        this.$wire.upload('croppedPhoto', file,
+                            () => this.$wire.addCroppedPhoto(config.key).then(() => {
+                                this.uploading = false;
+                                this.next();
+                            }),
+                            () => {
+                                this.uploading = false;
+                                this.error = config.uploadError;
+                            },
+                        );
+                    }, 'image/jpeg', 0.92);
+            },
+            destroyCropper() {
+                const image = this.$refs.cropImage;
+                image._cropper?.destroy();
+                image._cropper = null;
+                if (image._objectUrl) {
+                    URL.revokeObjectURL(image._objectUrl);
+                    image._objectUrl = null;
+                }
+                image.removeAttribute('src');
+            },
+            destroy() {
+                this.destroyCropper();
             },
         });
 
