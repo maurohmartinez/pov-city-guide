@@ -7,5 +7,8 @@
         .article-text, .article-text a {
             color: black;
         }
+        .article-text a {
+            text-decoration: underline;
+        }
     </style>
 @endpush
