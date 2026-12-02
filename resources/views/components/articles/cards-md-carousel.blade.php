@@ -37,7 +37,7 @@
 @if($articles->count() <= 4)
     <div class="d-none d-md-block">
         <div class="position-relative mt-4">
-            <div class="row">
+            <div class="row cards-lg-row">
                 @foreach($articles as $article)
                     <div class="col-md-{{ $articles->count() === 4 ? 3 : 4 }} col-lg-3">
                         @include('components.articles.hero', ['article' => $article, 'words' => 15])
