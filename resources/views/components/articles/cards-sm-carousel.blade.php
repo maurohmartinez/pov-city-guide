@@ -30,7 +30,7 @@
                     @include('components.articles.hero', ['article' => $article, 'words' => 5])
                 </div>
                 @if($adEvery > 0 && $loop->iteration % $adEvery === 0)
-                    <div class="swiper-slide h-auto no-opacity">
+                    <div class="swiper-slide h-auto no-opacity ad-slot">
                         @include('partials.adsense', ['placement' => $adPlacement, 'position' => 'slide-' . $loop->iteration])
                     </div>
                 @endif
@@ -50,7 +50,7 @@
                         @include('components.articles.hero', ['article' => $article, 'words' => 5])
                     </div>
                     @if($adEvery > 0 && $loop->iteration % $adEvery === 0)
-                        <div class="col-md-{{ $articles->count() === 4 ? 3 : 4 }} col-lg-3">
+                        <div class="col-md-{{ $articles->count() === 4 ? 3 : 4 }} col-lg-3 ad-slot">
                             @include('partials.adsense', ['placement' => $adPlacement, 'position' => 'col-' . $loop->iteration])
                         </div>
                     @endif

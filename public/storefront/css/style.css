@@ -335,7 +335,7 @@ footer {
     margin-right: 5px;
 }
 
-/* AdSense: hide the whole unit (label included) when Google has no ad to serve */
-.ad-unit:has(ins.adsbygoogle[data-ad-status="unfilled"]) {
+/* AdSense: hide the ad's wrapper (carousel slide / grid column) when Google has no ad to serve */
+.ad-slot:has(ins.adsbygoogle[data-ad-status="unfilled"]) {
     display: none;
 }
