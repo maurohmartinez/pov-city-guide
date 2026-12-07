@@ -14,7 +14,7 @@
                     </div>
                 </div>
                 <div class="{{ \Illuminate\Support\Str::contains($section['layout_type'], 'carousel') ? 'container-lg p-0' : 'container' }}">
-                    @include('components.articles.' . $section['layout_type'], ['articles' => $section['articles']])
+                    @include('components.articles.' . $section['layout_type'], ['articles' => $section['articles'], 'adPlacement' => 'home_sections'])
                 </div>
             </div>
         @endforeach

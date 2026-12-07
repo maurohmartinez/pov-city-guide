@@ -1,6 +1,6 @@
 <?php
 
-return array(
+return [
     'load_more' => 'Mai mult',
     'show_details' => 'Vezi detalii',
     'back' => 'Înapoi',
@@ -9,6 +9,7 @@ return array(
     'terms_and_conditions' => 'Termeni și Condiții',
     'privacy_policy' => 'Politica de Confidențialitate',
     'cookie_policy' => 'Politica de Cookie-uri',
+    'cookie_settings' => 'Setări cookie-uri',
     'delivery_and_refund_policy' => 'Politica de Livrare si Returnare',
     'show_more' => 'Arată mai mult',
     'show_less' => 'Afișați mai puțin',
@@ -68,6 +69,7 @@ return array(
     'content' => 'Conținut',
     'name' => 'Nume',
     'you_might_also_be_intered_in' => 'Te-ar mai putea interesa și',
+    'advertisement' => 'Publicitate',
 
     'confirm_change_block_type' => 'Schimbarea tipului de bloc va șterge conținutul curent. Continuă?',
     'delete_block' => 'Șterge bloc de conținut',
@@ -95,4 +97,4 @@ return array(
     'favourites' => 'Favorituri',
     'search' => 'Caută',
     'type_to_search' => 'Tipărește cel puțin 3 caractere...',
-);
+];

@@ -1,3 +1,5 @@
+{{-- Optional: pass $adPlacement to insert an ad after every Nth article. --}}
+@php($adEvery = isset($adPlacement) ? config("services.adsense.placements.{$adPlacement}.every") : 0)
 {{--MOBILE--}}
 <div class="position-relative my-5 @if($articles->count() <= 4) d-block d-md-none @endif">
     <div
@@ -27,6 +29,11 @@
                 <div class="swiper-slide h-auto no-opacity">
                     @include('components.articles.hero', ['article' => $article, 'words' => 5])
                 </div>
+                @if($adEvery > 0 && $loop->iteration % $adEvery === 0)
+                    <div class="swiper-slide h-auto no-opacity">
+                        @include('partials.adsense', ['placement' => $adPlacement, 'position' => 'slide-' . $loop->iteration])
+                    </div>
+                @endif
             @endforeach
         </div>
         <div class="swiper-pagination position-static mt-3"></div>
@@ -42,6 +49,11 @@
                     <div class="col-md-{{ $articles->count() === 4 ? 3 : 4 }} col-lg-3">
                         @include('components.articles.hero', ['article' => $article, 'words' => 5])
                     </div>
+                    @if($adEvery > 0 && $loop->iteration % $adEvery === 0)
+                        <div class="col-md-{{ $articles->count() === 4 ? 3 : 4 }} col-lg-3">
+                            @include('partials.adsense', ['placement' => $adPlacement, 'position' => 'col-' . $loop->iteration])
+                        </div>
+                    @endif
                 @endforeach
             </div>
         </div>

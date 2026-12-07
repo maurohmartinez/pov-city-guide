@@ -35,6 +35,26 @@ return [
         ],
     ],
 
+    /*
+     * Google AdSense. Ads (and /ads.txt) are only rendered when a publisher ID is set.
+     * Each placement uses its own ad unit so it can be reported on separately.
+     */
+    'adsense' => [
+        'client' => env('ADSENSE_CLIENT'), // ca-pub-XXXXXXXXXXXXXXXX
+        'placements' => [
+            'home_sections' => [
+                'slot' => env('ADSENSE_HOME_SECTIONS_SLOT'),
+                'layout_key' => env('ADSENSE_HOME_SECTIONS_LAYOUT_KEY'),
+                'every' => (int) env('ADSENSE_HOME_SECTIONS_EVERY', 4),
+            ],
+            'related_articles' => [
+                'slot' => env('ADSENSE_RELATED_ARTICLES_SLOT'),
+                'layout_key' => env('ADSENSE_RELATED_ARTICLES_LAYOUT_KEY'),
+                'every' => (int) env('ADSENSE_RELATED_ARTICLES_EVERY', 4),
+            ],
+        ],
+    ],
+
     'google_places' => [
         'key' => 'AIzaSyDzfrHsQgpoeSog75-nt6eKDEjNzWy4iJs',
         'default_lat' => 44.4267674, // Bucharest, Romania

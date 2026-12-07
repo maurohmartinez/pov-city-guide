@@ -71,7 +71,7 @@
         <section class="my-5 pt-3" dusk="related">
             <h5 class="container">{{ __('common.you_might_also_be_intered_in') }}</h5>
             <div class="container-lg p-0">
-                @include('components.articles.cards-sm-carousel', ['articles' => $relatedArticles])
+                @include('components.articles.cards-sm-carousel', ['articles' => $relatedArticles, 'adPlacement' => 'related_articles'])
             </div>
         </section>
     @endif

@@ -26,6 +26,16 @@
                 <div><a class="text-decoration-none hover-effect-underline text-dark" href="{{ route('terms-and-conditions') }}">@lang('common.terms_and_conditions')</a></div>
                 <div><a class="text-decoration-none hover-effect-underline text-dark" href="{{ route('privacy-policy') }}">@lang('common.privacy_policy')</a></div>
                 <div><a class="text-decoration-none hover-effect-underline text-dark" href="{{ route('cookie-policy') }}">@lang('common.cookie_policy')</a></div>
+                {{-- Reopens Google's consent banner (loaded by the AdSense script) so visitors can change their choice --}}
+                @if(config('services.adsense.client'))
+                    <div>
+                        <a
+                            class="text-decoration-none hover-effect-underline text-dark"
+                            href="#"
+                            onclick="window.googlefc = window.googlefc || {}; (googlefc.callbackQueue = googlefc.callbackQueue || []).push(() => googlefc.showRevocationMessage()); return false;"
+                        >@lang('common.cookie_settings')</a>
+                    </div>
+                @endif
             </div>
 
 {{--            @if (config('custom.currency_iso') === 'RON')--}}

@@ -3,14 +3,32 @@
 <head>
     @if(app()->isProduction())
         <!-- Google tag (gtag.js) -->
-        <script async src="https://www.googletagmanager.com/gtag/js?id=G-J172TRDJR6"></script>
         <script>
             window.dataLayer = window.dataLayer || [];
             function gtag(){dataLayer.push(arguments);}
+
+            // Consent Mode v2: deny storage in the EEA, UK and Switzerland until the visitor
+            // accepts in Google's consent banner (AdSense > Privacy & messaging), which updates it.
+            gtag('consent', 'default', {
+                ad_storage: 'denied',
+                ad_user_data: 'denied',
+                ad_personalization: 'denied',
+                analytics_storage: 'denied',
+                wait_for_update: 500,
+                region: ['AT', 'BE', 'BG', 'HR', 'CY', 'CZ', 'DK', 'EE', 'FI', 'FR', 'DE', 'GR', 'HU', 'IS', 'IE', 'IT', 'LV', 'LI', 'LT', 'LU', 'MT', 'NL', 'NO', 'PL', 'PT', 'RO', 'SK', 'SI', 'ES', 'SE', 'GB', 'CH'],
+            });
+        </script>
+        <script async src="https://www.googletagmanager.com/gtag/js?id=G-J172TRDJR6"></script>
+        <script>
             gtag('js', new Date());
 
             gtag('config', 'G-J172TRDJR6');
         </script>
+    @endif
+
+    @if(config('services.adsense.client'))
+        <meta name="google-adsense-account" content="{{ config('services.adsense.client') }}">
+        <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client={{ config('services.adsense.client') }}" crossorigin="anonymous"></script>
     @endif
 
     <meta charset="UTF-8"/>

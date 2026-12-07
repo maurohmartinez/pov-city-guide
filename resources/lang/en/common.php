@@ -9,6 +9,7 @@ return [
     'terms_and_conditions' => 'Terms and Conditions',
     'privacy_policy' => 'Privacy Policy',
     'cookie_policy' => 'Cookie Policy',
+    'cookie_settings' => 'Cookie settings',
     'delivery_and_refund_policy' => 'Delivery and Refund Policy',
     'show_more' => 'Show more',
     'show_less' => 'Show less',
@@ -68,6 +69,7 @@ return [
     'content' => 'Content',
     'name' => 'Name',
     'you_might_also_be_intered_in' => 'You might also be interested in',
+    'advertisement' => 'Advertisement',
 
     'author' => 'Author',
     'authors' => 'Authors',
