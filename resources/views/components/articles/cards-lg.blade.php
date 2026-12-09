@@ -1,5 +1,5 @@
 {{-- Optional: pass $adPlacement to insert an ad after every Nth article. --}}
-@php($adEvery = isset($adPlacement) ? config("services.adsense.placements.{$adPlacement}.every") : 0)
+@php($adEvery = ad_interval($adPlacement ?? null))
 <div class="position-relative my-5">
     <div class="row cards-lg-row">
         @foreach($articles->take(4) as $article)

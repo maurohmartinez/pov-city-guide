@@ -1,5 +1,5 @@
 {{-- Optional: pass $adPlacement to insert an ad after every Nth article. --}}
-@php($adEvery = isset($adPlacement) ? config("services.adsense.placements.{$adPlacement}.every") : 0)
+@php($adEvery = ad_interval($adPlacement ?? null))
 {{--MOBILE--}}
 <div class="position-relative my-5 @if($articles->count() <= 4) d-block d-md-none @endif">
     <div

@@ -65,6 +65,19 @@ class AdsenseTest extends TestCase
         $this->assertSame(1, substr_count($response->getContent(), 'data-ad-slot="'.self::HOME_SECTIONS_SLOT.'"'));
     }
 
+    #[DataProvider('homepageSectionLayouts')]
+    public function test_homepage_section_renders_no_empty_ad_slot_when_the_ad_slot_id_is_not_set(string $layoutType): void
+    {
+        $this->configureAdsense();
+        config(['services.adsense.placements.home_sections.slot' => null]);
+        $this->createHomepageSection($layoutType);
+
+        $response = $this->get(route('home'));
+
+        $response->assertOk();
+        $response->assertDontSee('ad-slot');
+    }
+
     public function test_homepage_renders_no_ads_or_cookie_settings_link_when_adsense_is_not_configured(): void
     {
         config(['services.adsense.client' => null]);
