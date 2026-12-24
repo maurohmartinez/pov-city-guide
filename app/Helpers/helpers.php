@@ -62,6 +62,19 @@ if (! function_exists('app_version')) {
     }
 }
 
+if (! function_exists('versioned_asset')) {
+    /**
+     * URL of a file in public/ with a version based on its contents, so browsers
+     * download it again only when the file itself has changed.
+     */
+    function versioned_asset(string $path): string
+    {
+        $file = public_path($path);
+
+        return is_file($file) ? asset($path).'?v='.hash_file('xxh3', $file) : asset($path);
+    }
+}
+
 if (! function_exists('ad_interval')) {
     /**
      * Number of articles between AdSense ads for a placement (key of services.adsense.placements).

@@ -40,12 +40,12 @@
     @stack('metas')
     @stack('before_styles')
 
-    <link rel="stylesheet" href="{{ asset('storefront/css/theme.min.css') }}" id="theme-styles">
-    <link rel="stylesheet" href="{{ asset('storefront/css/colors.css') }}" id="theme-colors">
+    <link rel="stylesheet" href="{{ versioned_asset('storefront/css/theme.min.css') }}" id="theme-styles">
+    <link rel="stylesheet" href="{{ versioned_asset('storefront/css/colors.css') }}" id="theme-colors">
 
-    <link rel="stylesheet" href="{{ asset('storefront/css/style.css?v='.app_version()) }}"/>
-    <link rel="stylesheet" href="{{ asset('storefront/css/responsive.css?v='.app_version()) }}"/>
-    <link rel="stylesheet" href="{{ asset('storefront/css/ribbons.css?v='.app_version()) }}"/>
+    <link rel="stylesheet" href="{{ versioned_asset('storefront/css/style.css') }}"/>
+    <link rel="stylesheet" href="{{ versioned_asset('storefront/css/responsive.css') }}"/>
+    <link rel="stylesheet" href="{{ versioned_asset('storefront/css/ribbons.css') }}"/>
 
     <!-- finder template starts -->
     <!-- Preloaded local web font (Inter) -->
@@ -53,10 +53,10 @@
 
     <!-- Font icons -->
     <link rel="preload" href="{{ asset('storefront/webfonts/finder-icons.woff2') }}" as="font" type="font/woff2" crossorigin>
-    <link rel="stylesheet" href="{{ asset('storefront/css/finder-icons.min.css?v='.app_version()) }}">
+    <link rel="stylesheet" href="{{ versioned_asset('storefront/css/finder-icons.min.css') }}">
 
-    <link rel="stylesheet" href="{{ asset('storefront/css/swiper-bundle.min.css?v='.app_version()) }}">
-    <link rel="stylesheet" href="{{ asset('storefront/css/marketplace.css?v='.app_version()) }}"/>
+    <link rel="stylesheet" href="{{ versioned_asset('storefront/css/swiper-bundle.min.css') }}">
+    <link rel="stylesheet" href="{{ versioned_asset('storefront/css/marketplace.css') }}"/>
 
     <link rel="manifest" href="{{ asset('favicon/site.webmanifest') }}">
     <link rel="shortcut icon" href="{{ asset('favicon/favicon.ico') }}" />
@@ -87,10 +87,10 @@
 @stack('before_scripts')
 
 <!-- Critical JS for interactive components (accordion, modals, dropdowns, etc.) -->
-<script src="{{ asset('storefront/js/light-dark-mode-switcher.js?v='.app_version()) }}"></script>
-<script src="{{ asset('storefront/js/swiper-bundle.min.js?v='.app_version()) }}"></script>
-<script src="{{ asset('storefront/js/theme.min.js?v='.app_version()) }}"></script>
-<script src="{{ asset('storefront/js/scripts.js?v='.app_version()) }}"></script>
+<script src="{{ versioned_asset('storefront/js/light-dark-mode-switcher.js') }}"></script>
+<script src="{{ versioned_asset('storefront/js/swiper-bundle.min.js') }}"></script>
+<script src="{{ versioned_asset('storefront/js/theme.min.js') }}"></script>
+<script src="{{ versioned_asset('storefront/js/scripts.js') }}"></script>
 
 @stack('scripts')
 @stack('after_scripts')
